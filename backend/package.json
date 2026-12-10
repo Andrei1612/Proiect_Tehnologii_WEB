@@ -7,13 +7,20 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
-    "seed": "node -e \"console.log('Seed script will be implemented in Step 3.')\"",
-    "test": "node -e \"console.log('Tests will be added starting in Step 3.')\"",
+    "seed": "node src/scripts/seed.js",
+    "test": "NODE_ENV=test vitest run",
+    "test:watch": "NODE_ENV=test vitest",
     "coverage": "node -e \"console.log('Coverage will be configured in Step 8.')\""
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
-    "express": "^4.21.2"
+    "express": "^4.21.2",
+    "sequelize": "^6.37.8",
+    "sqlite3": "^6.0.1"
+  },
+  "devDependencies": {
+    "vitest": "^4.1.12"
   }
 }
