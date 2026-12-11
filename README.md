@@ -78,4 +78,6 @@ Proiect pentru disciplina **Tehnologii Web** (CSIE, ASE București, 2026–2027)
 
 - [x] **Pasul 1:** Structură repo și schelet executabil ESM (`backend`, `simulator`, `frontend`)
 - [x] **Pasul 2:** Documentație analiză și design M1 (`requirements`, `architecture`, schițe ADR, planuri teste/capacitate)
-- [ ] **Pașii 3–12:** Conform [SPEC.md](./SPEC.md)
+- [x] **Pasul 3:** Persistență Sequelize + SQLite (`PRAGMA foreign_keys = ON`), cele 9 modele cu constrângeri reale și seed determinist (`>=500` produse, `>=100` comenzi)
+- [x] **Pasul 4:** Autentificare JWT (`bcryptjs` + `jsonwebtoken`), RBAC + ownership, validare `zod`, `helmet`/`cors`, `errorHandler` centralizat și teste negative de securitate
+- [ ] **Pașii 5–12:** Conform [SPEC.md](./SPEC.md)
