@@ -6,6 +6,11 @@ import {
   ACTOR_ROLES,
 } from '../models/index.js';
 import { AppError } from '../utils/AppError.js';
+import {
+  canActorAccessOrder,
+  evaluateTransition,
+  SIDE_EFFECTS,
+} from '../domain/orderStateMachine.js';
 
 function getOrderListIncludes(activeModels) {
   return [
@@ -333,4 +338,166 @@ export async function getOrderById(orderId, actor, activeModels = defaultModels)
   }
 
   return order.toJSON();
+}
+
+export async function transitionOrder(
+  {
+    orderId,
+    toState,
+    actor,
+    reason = null,
+    requestKey = null,
+    transaction: externalTransaction = null,
+  },
+  activeModels = defaultModels
+) {
+  const normalizedKey =
+    typeof requestKey === 'string' && requestKey.trim()
+      ? requestKey.trim()
+      : null;
+
+  if (normalizedKey && normalizedKey.length > 128) {
+    throw AppError.badRequest(
+      'Idempotency-Key header must be at most 128 characters',
+      [{ field: 'Idempotency-Key', message: 'Max length is 128 characters' }],
+      'VALIDATION_ERROR'
+    );
+  }
+
+  const executeInTransaction = async (transaction) => {
+    const order = await activeModels.Order.findByPk(orderId, {
+      include: [
+        {
+          model: activeModels.OrderItem,
+          as: 'items',
+        },
+      ],
+      transaction,
+    });
+
+    if (!order) {
+      throw AppError.notFound(`Order ${orderId} not found`, 'ORDER_NOT_FOUND');
+    }
+
+    // Check object-level actor authorization before checking idempotency key
+    if (!canActorAccessOrder(order, actor)) {
+      throw AppError.forbidden(
+        `Actor with role '${actor?.role || 'UNKNOWN'}' is not authorized to modify order #${order.id}`,
+        'FORBIDDEN_TRANSITION_ACTOR'
+      );
+    }
+
+    // Idempotent transition replay: same Idempotency-Key + same target state already recorded
+    if (normalizedKey) {
+      const existingTransition =
+        await activeModels.OrderStateTransition.findOne({
+          where: {
+            orderId: order.id,
+            requestKey: normalizedKey,
+            toState,
+          },
+          transaction,
+        });
+
+      if (existingTransition) {
+        return {
+          idempotent: true,
+          orderId: order.id,
+        };
+      }
+    }
+
+    const evaluation = evaluateTransition({
+      order,
+      toState,
+      actor,
+      itemsCount: order.items ? order.items.length : 0,
+    });
+
+    if (!evaluation.ok) {
+      throw new AppError(
+        evaluation.statusCode,
+        evaluation.code,
+        evaluation.message,
+        evaluation.details
+      );
+    }
+
+    const shouldRestoreStock = evaluation.sideEffects.includes(
+      SIDE_EFFECTS.RESTORE_STOCK
+    );
+
+    const updateValues = {
+      status: toState,
+      ...(shouldRestoreStock ? { stockRestored: true } : {}),
+    };
+
+    const updateWhere = {
+      id: order.id,
+      status: evaluation.fromState,
+      ...(shouldRestoreStock ? { stockRestored: false } : {}),
+    };
+
+    const [affectedOrders] = await activeModels.Order.update(updateValues, {
+      where: updateWhere,
+      transaction,
+    });
+
+    if (affectedOrders === 0) {
+      throw AppError.conflict(
+        'Order state changed concurrently; please retry',
+        'CONCURRENT_STATE_MODIFICATION'
+      );
+    }
+
+    if (shouldRestoreStock) {
+      const sortedItems = [...order.items].sort(
+        (a, b) => a.productId - b.productId
+      );
+      for (const item of sortedItems) {
+        const qty = Number(item.quantity);
+        await activeModels.Product.update(
+          {
+            stock: activeModels.sequelize.literal(`stock + ${qty}`),
+          },
+          {
+            where: { id: item.productId },
+            transaction,
+          }
+        );
+      }
+    }
+
+    await activeModels.OrderStateTransition.create(
+      {
+        orderId: order.id,
+        fromState: evaluation.fromState,
+        toState,
+        actorId: actor.role === ACTOR_ROLES.EXTERNAL_SYSTEM ? null : actor.id,
+        actorRole: actor.role,
+        reason: reason ? reason.trim() : null,
+        requestKey: normalizedKey,
+      },
+      { transaction }
+    );
+
+    return {
+      idempotent: false,
+      orderId: order.id,
+    };
+  };
+
+  const outcome = externalTransaction
+    ? await executeInTransaction(externalTransaction)
+    : await activeModels.sequelize.transaction(executeInTransaction);
+
+  const reloaded = await activeModels.Order.findByPk(outcome.orderId, {
+    include: getOrderDetailIncludes(activeModels),
+    transaction: externalTransaction || undefined,
+  });
+
+  return {
+    order: reloaded.toJSON(),
+    idempotent: outcome.idempotent,
+  };
 }

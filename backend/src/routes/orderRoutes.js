@@ -12,6 +12,7 @@ import {
   postCheckout,
   getOrders,
   getOrder,
+  postOrderTransition,
 } from '../controllers/orderController.js';
 
 const checkoutSchema = z.object({
@@ -20,6 +21,13 @@ const checkoutSchema = z.object({
     .trim()
     .min(5, 'shippingAddress must be at least 5 characters')
     .max(500, 'shippingAddress must be at most 500 characters'),
+});
+
+const transitionSchema = z.object({
+  toState: z.enum(ORDER_STATUS_VALUES, {
+    message: `toState must be one of: ${ORDER_STATUS_VALUES.join(', ')}`,
+  }),
+  reason: z.string().trim().max(500).nullable().optional(),
 });
 
 const listOrdersQuerySchema = z.object({
@@ -44,5 +52,11 @@ router.post(
 );
 router.get('/', validateQuery(listOrdersQuerySchema), getOrders);
 router.get('/:id', validateParams(orderIdParamsSchema), getOrder);
+router.post(
+  '/:id/transition',
+  validateParams(orderIdParamsSchema),
+  validateBody(transitionSchema),
+  postOrderTransition
+);
 
 export default router;

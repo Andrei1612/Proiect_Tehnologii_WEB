@@ -1,8 +1,8 @@
 # ADR 001: Mașină de stări explicită pentru ciclul de viață al comenzilor (`STA`)
 
-- **Status:** Draft / Proposed (M1 — urmează implementarea și validarea experimentală în Pasul 6)
+- **Status:** Accepted & Implemented (M2 — Pasul 6)
 - **Pachet arhitectural:** `STA` — Fluxuri cu stări
-- **Data:** 2026-11-22
+- **Data:** 2026-12-14
 
 ---
 
@@ -83,18 +83,31 @@ Persistența se face într-o tranzacție Sequelize care:
 
 ---
 
-## 4. Plan de experimentare și verificare (de completat în Pasul 6)
+## 4. Experimentare, verificare și dovezi observate (Pasul 6)
 
-> *Notă M1:* Această secțiune va fi completată cu comenzile exacte, rezultatele rulării testelor și dovezile observate în Pasul 6 (corelat cu `docs/packages/sta-verification.md`).
+Implementarea concretă se află în:
+- [`backend/src/domain/orderStateMachine.js`](../../backend/src/domain/orderStateMachine.js) — modul pur de domeniu (6 stări, tabel declarativ `TRANSITIONS`, `canActorAccessOrder`, `evaluateTransition`, `getAllowedTransitionsForActor`, `SIDE_EFFECTS`).
+- [`backend/src/services/orderService.js`](../../backend/src/services/orderService.js) (`transitionOrder`) și [`backend/src/routes/orderRoutes.js`](../../backend/src/routes/orderRoutes.js) (`POST /api/orders/:id/transition`).
+- Dovezile detaliate și scenariile reproductibile sunt documentate în [`docs/packages/sta-verification.md`](../packages/sta-verification.md).
 
-- **Teste unitare (`backend/tests/unit/orderStateMachine.test.js`):**
-  - Toate cele 6 tranziții valide (`CREATED->CONFIRMED`, `CREATED->CANCELLED`, `CONFIRMED->PACKED`, `CONFIRMED->CANCELLED`, `PACKED->SHIPPED`, `SHIPPED->DELIVERED`).
-  - Tranziții ilegale (salturi de stare, ieșire din stări terminale `DELIVERED`/`CANCELLED`, retur înapoi) -> `INVALID_STATE_TRANSITION` (`409`).
-  - Actori neautorizați și acces cross-owner (`CUSTOMER` pe `PACKED`, `SELLER B` pe comanda lui `SELLER A`) -> `FORBIDDEN_TRANSITION_ACTOR` (`403`).
-  - Precondiții neîndeplinite (`PACKED->SHIPPED` fără `externalShipmentId`, anulare când `stockRestored === true`) -> `TRANSITION_PRECONDITION_FAILED` (`422`).
-- **Teste de integrare HTTP (`POST /api/orders/:id/transition`):**
-  - Verificare persistență `Order.status` și jurnal `OrderStateTransition`.
-  - Verificare anulare repetată cu și fără `Idempotency-Key` (stocul este restaurat o singură dată).
+### Comenzi de verificare reproductibile
+```bash
+npm --workspace=backend exec vitest run tests/unit/orderStateMachine.test.js tests/integration/sta-order-transitions.test.js
+npm test
+```
+
+### Rezultate observate
+- **Teste unitare (`backend/tests/unit/orderStateMachine.test.js`) — 61 / 61 trecute (~9 ms):**
+  - Toate cele 6 tranziții valide (`CREATED->CONFIRMED`, `CREATED->CANCELLED`, `CONFIRMED->PACKED`, `CONFIRMED->CANCELLED`, `PACKED->SHIPPED`, `SHIPPED->DELIVERED`) verificate pentru fiecare rol autorizat, inclusiv `sideEffects` (`RESTORE_STOCK` exclusiv la anulare).
+  - Matricea completă `6 x 6`: toate tranzițiile ilegale respinse cu `409 INVALID_STATE_TRANSITION` (cu `from`, `to`, `allowedNextStates`), iar auto-tranzițiile respinse cu `409 ALREADY_IN_STATE`.
+  - Toți actorii neautorizați și accesul cross-owner (`SELLER B` pe comanda lui `SELLER A`, `CUSTOMER 2` pe comanda lui `CUSTOMER 1`) respinși cu `403 FORBIDDEN_TRANSITION_ACTOR`.
+  - Toate precondițiile (guards) verificate (`HAS_ORDER_ITEMS`, `STOCK_NOT_RESTORED`, `HAS_EXTERNAL_SHIPMENT_ID`) -> `422 TRANSITION_PRECONDITION_FAILED`.
+- **Teste de integrare HTTP (`backend/tests/integration/sta-order-transitions.test.js`) — 5 / 5 scenarii trecute (~1.6 s):**
+  - Ciclul complet `CREATED -> CONFIRMED -> PACKED -> SHIPPED -> DELIVERED` persistă corect toate cele 5 înregistrări de audit în `OrderStateTransition`.
+  - Tranzițiile ilegale (`CREATED->DELIVERED`, `SHIPPED->CANCELLED`, `DELIVERED->CANCELLED`, `CANCELLED->CONFIRMED`) returnează `409`, fără mutații în DB și fără intrări suplimentare de audit.
+  - Încercările neautorizate / cross-seller / cross-customer returnează `403`, iar `PACKED->SHIPPED` fără `externalShipmentId` returnează `422`.
+  - Anularea din `CONFIRMED` restaurează atomic stocul (`7 -> 10`), setează `stockRestored = true`; reluarea cu același `Idempotency-Key` răspunde `200 OK { idempotent: true }` fără dublarea stocului (rămâne `10`), iar reluarea fără cheie răspunde `409 ALREADY_IN_STATE` (stocul rămâne `10`).
+  - Nu există endpoint de suprascriere arbitrară a stării (`PUT /api/orders/:id` -> `404 NOT_FOUND`).
 
 ---
 

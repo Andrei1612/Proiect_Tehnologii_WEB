@@ -3,6 +3,7 @@ import {
   checkoutCart,
   listOrders,
   getOrderById,
+  transitionOrder,
 } from '../services/orderService.js';
 
 export async function postCheckout(req, res, next) {
@@ -42,6 +43,26 @@ export async function getOrder(req, res, next) {
       activeModels
     );
     return res.status(200).json({ order });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function postOrderTransition(req, res, next) {
+  try {
+    const activeModels = req.app.locals.models || defaultModels;
+    const requestKey = req.get('Idempotency-Key') || null;
+    const result = await transitionOrder(
+      {
+        orderId: req.validatedParams.id,
+        toState: req.validatedBody.toState,
+        actor: req.user,
+        reason: req.validatedBody.reason ?? null,
+        requestKey,
+      },
+      activeModels
+    );
+    return res.status(200).json(result);
   } catch (err) {
     return next(err);
   }

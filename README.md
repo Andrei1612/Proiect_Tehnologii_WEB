@@ -81,4 +81,5 @@ Proiect pentru disciplina **Tehnologii Web** (CSIE, ASE București, 2026–2027)
 - [x] **Pasul 3:** Persistență Sequelize + SQLite (`PRAGMA foreign_keys = ON`), cele 9 modele cu constrângeri reale și seed determinist (`>=500` produse, `>=100` comenzi)
 - [x] **Pasul 4:** Autentificare JWT (`bcryptjs` + `jsonwebtoken`), RBAC + ownership, validare `zod`, `helmet`/`cors`, `errorHandler` centralizat și teste negative de securitate
 - [x] **Pasul 5:** API Core Marketplace (Categorii, Produse cu filtrare/ordonare/paginare și soft-delete, Coș, Checkout atomic multi-seller + `Idempotency-Key`, listare/detalii comenzi cu protecție IDOR)
-- [ ] **Pașii 6–12:** Conform [SPEC.md](./SPEC.md)
+- [x] **Pasul 6:** Pachetul `STA` — Mașina de stări explicită (`orderStateMachine.js`, 6 stări + gardieni), `POST /api/orders/:id/transition` cu restaurare atomică a stocului și idempotență, 66 teste `STA`, ADR 001 și `docs/packages/sta-verification.md`
+- [ ] **Pașii 7–12:** Conform [SPEC.md](./SPEC.md)
