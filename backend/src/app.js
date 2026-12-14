@@ -4,6 +4,10 @@ import helmet from 'helmet';
 import { env } from './config/env.js';
 import { models as defaultModels } from './models/index.js';
 import authRoutes from './routes/authRoutes.js';
+import categoryRoutes from './routes/categoryRoutes.js';
+import productRoutes from './routes/productRoutes.js';
+import cartRoutes from './routes/cartRoutes.js';
+import orderRoutes from './routes/orderRoutes.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 
 export function createApp(options = {}) {
@@ -45,6 +49,10 @@ export function createApp(options = {}) {
   app.get('/api/health', healthHandler);
 
   app.use('/api/auth', authRoutes);
+  app.use('/api/categories', categoryRoutes);
+  app.use('/api/products', productRoutes);
+  app.use('/api/cart', cartRoutes);
+  app.use('/api/orders', orderRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -80,4 +80,5 @@ Proiect pentru disciplina **Tehnologii Web** (CSIE, ASE București, 2026–2027)
 - [x] **Pasul 2:** Documentație analiză și design M1 (`requirements`, `architecture`, schițe ADR, planuri teste/capacitate)
 - [x] **Pasul 3:** Persistență Sequelize + SQLite (`PRAGMA foreign_keys = ON`), cele 9 modele cu constrângeri reale și seed determinist (`>=500` produse, `>=100` comenzi)
 - [x] **Pasul 4:** Autentificare JWT (`bcryptjs` + `jsonwebtoken`), RBAC + ownership, validare `zod`, `helmet`/`cors`, `errorHandler` centralizat și teste negative de securitate
-- [ ] **Pașii 5–12:** Conform [SPEC.md](./SPEC.md)
+- [x] **Pasul 5:** API Core Marketplace (Categorii, Produse cu filtrare/ordonare/paginare și soft-delete, Coș, Checkout atomic multi-seller + `Idempotency-Key`, listare/detalii comenzi cu protecție IDOR)
+- [ ] **Pașii 6–12:** Conform [SPEC.md](./SPEC.md)
