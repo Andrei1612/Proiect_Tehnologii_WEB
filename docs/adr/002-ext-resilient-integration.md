@@ -1,6 +1,6 @@
 # ADR 002: Integrare externă rezilientă cu serviciul de livrare (`EXT`)
 
-- **Status:** Draft / Proposed (M1 — urmează implementarea și validarea experimentală în Pasul 7)
+- **Status:** Acceptată și implementată în pasul 7
 - **Pachet arhitectural:** `EXT` — Integrare externă rezilientă
 - **Data:** 2026-11-22
 
@@ -73,11 +73,11 @@ Se alege **Alternativa A**:
 
 ---
 
-## 4. Plan de experimentare și verificare (de completat în Pasul 7)
+## 4. Verificare
 
-> *Notă M1:* Rezultatele concrete, latențele și dovezile reproductibile ale celor 6 scenarii obligatorii vor fi documentate în Pasul 7 (corelat cu `docs/packages/ext-verification.md`).
+Rezultatele și procedura de reproducere sunt în [verificările EXT](../packages/ext-verification.md). Clientul așteaptă 100, 200 și 400 ms plus 0–99 ms aleatorii la cele trei reluări implicite. Pentru 429 alege durata mai mare dintre această valoare și `Retry-After`, cu un plafon de 5 secunde. Fiecare nouă cerere manuală reia numerotarea încercărilor și păstrează istoricul în jurnal.
 
-Scenarii deterministe planificate:
+Scenarii acoperite de teste:
 1. **`500` persistent:** exact `1 + maxRetries` încercări în `ExternalCallLog`, `externalSyncStatus === 'FAILED_PERMANENT'`, `Order.status` nemodificat, răspuns `502`.
 2. **`429` cu `Retry-After` + `FAIL_FIRST_N = 2`:** respectă backoff-ul, recuperează la încercarea 3, salvează `externalShipmentId` și `DISPATCHED`.
 3. **`TIMEOUT`:** `AbortController` întrerupe cererea la `EXTERNAL_TIMEOUT_MS`, retry limitat, eșec controlat (`504`) sau recuperare.
@@ -90,6 +90,6 @@ Scenarii deterministe planificate:
 ## 5. Limite și riscuri asumate
 
 1. **Retry sincron pe cererea HTTP:** În timpul retry-urilor cu backoff, conexiunea HTTP a clientului către `POST /api/orders/:id/dispatch` rămâne deschisă; pentru a evita timeout-ul browserului, numărul de retry-uri (`3`) și plafonul de backoff sunt păstrate moderate.
-2. **Limite SQLite sub concurență masivă:** La sosirea simultană a 5+ webhook-uri concurente cu același `eventId`, SQLite serializază tranzacțiile pe baza de fișier; este necesară configurarea unui `busy_timeout` adecvat și tratarea corectă a `SequelizeUniqueConstraintError` (și `SQLITE_BUSY` dacă apare sub sarcină extremă).
+2. **Concurență SQLite.** Un singur proces serializează callback-urile per instanță Sequelize pentru conexiunea partajată în memorie. Pe fișier, `BEGIN IMMEDIATE` rezervă scrierea înainte de verificarea evenimentului, iar `UNIQUE(eventId)` protejează jurnalul. La concurență mare pot apărea întârzieri sau `SQLITE_BUSY` după expirarea perioadei de așteptare. Expeditorul poate retrimite același eveniment.
 3. **Fără circuit breaker global:** Dacă simulatorul este căzut pentru o perioadă lungă, fiecare cerere nouă de `dispatch` va executa ciclul propriu de retry până la timeout; un circuit breaker ar fi următorul pas într-un mediu de producție cu trafic mare.
 4. **Protecție la replay pe fereastră de timp:** Autenticarea HMAC și deduplicarea pe `eventId` previn reluarea aceluiași eveniment; într-un sistem real de producție s-ar adăuga și validarea unui header `X-Webhook-Timestamp` cu fereastră de toleranță (ex. 5 minute).

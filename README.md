@@ -82,4 +82,7 @@ Proiect pentru disciplina **Tehnologii Web** (CSIE, ASE București, 2026–2027)
 - [x] **Pasul 4:** Autentificare JWT (`bcryptjs` + `jsonwebtoken`), RBAC + ownership, validare `zod`, `helmet`/`cors`, `errorHandler` centralizat și teste negative de securitate
 - [x] **Pasul 5:** API Core Marketplace (Categorii, Produse cu filtrare/ordonare/paginare și soft-delete, Coș, Checkout atomic multi-seller + `Idempotency-Key`, listare/detalii comenzi cu protecție IDOR)
 - [x] **Pasul 6:** Pachetul `STA` — Mașina de stări explicită (`orderStateMachine.js`, 6 stări + gardieni), `POST /api/orders/:id/transition` cu restaurare atomică a stocului și idempotență, 66 teste `STA`, ADR 001 și `docs/packages/sta-verification.md`
-- [ ] **Pașii 7–12:** Conform [SPEC.md](./SPEC.md)
+- [x] **Pasul 7:** Pachetul `EXT` — simulator de livrare, dispatch cu timeout și retry, webhook HMAC idempotent, [ADR 002](./docs/adr/002-ext-resilient-integration.md) și [verificări EXT](./docs/packages/ext-verification.md).
+- [ ] **Pașii 8–12:** Conform [SPEC.md](./SPEC.md)
+
+Pentru livrări locale, setează o valoare aleatorie pentru `WEBHOOK_SECRET` în fișierul `.env` din rădăcină înainte de `npm run dev`. Backend-ul și simulatorul folosesc același fișier. Rulează testele EXT din rădăcină cu `npm exec --workspace marketplace-backend -- vitest run delivery`.

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { postDispatch } from '../controllers/deliveryController.js';
 import { z } from 'zod';
 import { USER_ROLES, ORDER_STATUS_VALUES } from '../models/constants.js';
 import { authenticate } from '../middleware/auth.js';
@@ -52,6 +53,12 @@ router.post(
 );
 router.get('/', validateQuery(listOrdersQuerySchema), getOrders);
 router.get('/:id', validateParams(orderIdParamsSchema), getOrder);
+router.post(
+  '/:id/dispatch',
+  authorizeRoles(USER_ROLES.SELLER, USER_ROLES.ADMIN),
+  validateParams(orderIdParamsSchema),
+  postDispatch
+);
 router.post(
   '/:id/transition',
   validateParams(orderIdParamsSchema),

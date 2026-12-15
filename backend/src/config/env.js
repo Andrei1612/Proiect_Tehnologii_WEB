@@ -35,7 +35,7 @@ export const env = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '24h',
   simulatorUrl: process.env.SIMULATOR_URL || 'http://localhost:4001',
   backendPublicUrl: process.env.BACKEND_PUBLIC_URL || 'http://localhost:4000',
-  webhookSecret: process.env.WEBHOOK_SECRET || 'dev-only-webhook-secret-change-me',
+  webhookSecret: process.env.WEBHOOK_SECRET,
   externalTimeoutMs: Number(process.env.EXTERNAL_TIMEOUT_MS || 800),
   externalMaxRetries: Number(process.env.EXTERNAL_MAX_RETRIES || 3),
 };

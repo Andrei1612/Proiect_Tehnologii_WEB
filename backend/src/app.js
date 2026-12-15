@@ -8,12 +8,14 @@ import categoryRoutes from './routes/categoryRoutes.js';
 import productRoutes from './routes/productRoutes.js';
 import cartRoutes from './routes/cartRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
+import { postDeliveryWebhook } from './controllers/deliveryController.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 
 export function createApp(options = {}) {
   const app = express();
 
   app.locals.models = options.models || defaultModels;
+  app.locals.delivery = { ...env, ...options.delivery };
 
   const rawOrigins = options.corsOrigin || env.corsOrigin;
   const allowedOrigins = String(rawOrigins)
@@ -33,6 +35,7 @@ export function createApp(options = {}) {
       credentials: true,
     })
   );
+  app.post('/api/webhooks/delivery', express.raw({ type: 'application/json' }), postDeliveryWebhook);
   app.use(express.json({ limit: '1mb' }));
 
   const healthHandler = (_req, res) => {
