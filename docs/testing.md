@@ -1,18 +1,18 @@
-# Strategie de Testare, Plan de Acoperire și Analiză Lacune
+# Testarea backend-ului și raportul de acoperire M2
 
 > **Proiect:** Marketplace și gestiunea comenzilor (Tema 6 | Pachete: `STA` + `EXT`)  
-> **Etapă:** M1 — Plan inițial de testare (rezultatele reale de coverage și analiza finală a lacunelor se completează în **Pasul 8** și **Pasul 11**)  
+> **Etapa M2** include testele unitare și de integrare. Testarea E2E este planificată pentru pasul 11.
 > **Instrumente:** `vitest`, `@vitest/coverage-v8`, `supertest` (backend), `playwright` (E2E)
 
 ---
 
 ## 1. Strategia de testare (Piramida testelor)
 
-Testarea este organizată pe 3 niveluri complementare, rulate complet automat, fără dependențe externe și fără servicii plătite:
+Primele două niveluri rulează local prin Vitest. Al treilea va verifica fluxul prin browser în M3.
 
 | Nivel | Instrumente | Mediu | Obiectiv | Etapa de implementare |
 | :--- | :--- | :--- | :--- | :--- |
-| **1. Teste unitare** | Vitest | Izolat în memorie (fără DB/HTTP) | Verificarea exhaustivă a logicii pure de business: `orderStateMachine.js` (`STA`), politica de retry/backoff/jitter și clasificarea erorilor din `deliveryClient.js` (`EXT`), utilitare HMAC/validare. | Pașii 6–7 |
+| **1. Teste unitare** | Vitest | Izolat în memorie (fără DB/HTTP) | Verificarea logicii de business din `orderStateMachine.js` (`STA`), politica de retry/backoff/jitter și clasificarea erorilor din `deliveryClient.js` (`EXT`). | Pașii 6–7 |
 | **2. Teste de integrare (API + DB)** | Vitest + Supertest | Express app + SQLite de test (`NODE_ENV=test`, DB izolată + `PRAGMA foreign_keys = ON`) + instanță locală `simulator` pe port efemer | Verificarea contractului REST, persistenței Sequelize, constrângerilor SQL, autentificării/RBAC/ownership, testelor negative, checkout-ului atomic/idempotent și scenariilor deterministe `STA` și `EXT`. | Pașii 3–7 |
 | **3. Teste End-to-End (E2E)** | Playwright | Browser Chromium + Backend + Simulator + Frontend SPA pornite local | Validarea cel puțin unui flux complet cap-coadă din perspectiva utilizatorilor reali (`CUSTOMER` -> `SELLER` -> `SIMULATOR` -> `CUSTOMER`). | Pasul 11 |
 
@@ -46,32 +46,44 @@ Configurate în `backend/vitest.config.js` folosind `@vitest/coverage-v8`:
 | :--- | :--- |
 | `node_modules/**` | Dependențe terțe, nu reprezintă cod scris în proiect. |
 | `src/server.js` | Punct de intrare minimal (`app.listen`), testat prin pornirea aplicației; aplicația Express este testată prin `src/app.js`. |
-| `src/scripts/seed.js` | Script CLI de populare inițială a bazei de date, verificat separat prin rularea `npm run seed`. |
+| `src/scripts/seed.js` | Script CLI de populare inițială a bazei de date, verificat separat în `db-constraints.test.js`. |
 | `vitest.config.js` | Fișier de configurare al runner-ului de teste. |
 | `tests/**` | Codul testelor și helper-ele de test nu intră în calculul acoperirii codului de producție. |
 
 ---
 
-## 4. Rezultate măsurate (de completat în Pasul 8)
+## 4. Rezultatele pasului 8
 
-> *Status M1:* Suita de teste și raportul V8 coverage urmează să fie construite incremental în Pașii 3–8.
+După instalarea dependențelor cu `npm ci` în rădăcina proiectului, rulează:
 
-| Metrică | Prag obligatoriu | Valoare măsurată (M2 / Pasul 8) | Status |
-| :--- | :---: | :---: | :---: |
-| Statements | >= 70% | *Pending (Pasul 8)* | Neexecutat încă |
-| Branches | >= 60% | *Pending (Pasul 8)* | Neexecutat încă |
-| Functions | — (informativ) | *Pending (Pasul 8)* | Neexecutat încă |
-| Lines | — (informativ) | *Pending (Pasul 8)* | Neexecutat încă |
-| Teste unitare + integrare | 100% pass | *Pending (Pașii 3–8)* | Neexecutat încă |
-| Test E2E (Playwright) | 100% pass | *Pending (Pasul 11)* | Neexecutat încă |
+```sh
+cd backend
+npm test
+npm run coverage
+```
 
----
+La 16 decembrie 2026, ambele comenzi au trecut pe Windows cu Node.js 26.14.0, Vitest 4.1.12 și providerul V8 4.1.12. Fiecare rulare a executat **122 de teste în 7 fișiere**, fără eșecuri. Suita existentă a depășit pragurile la prima măsurare.
 
-## 5. Funcționalități insuficient testate și riscuri asociate (draft inițial)
+| Metrică | Acoperite / total | Rezultat | Prag global |
+| --- | ---: | ---: | ---: |
+| Instrucțiuni (statements) | 749 / 844 | 88,74% | ≥ 70% |
+| Ramuri (branches) | 479 / 616 | 77,75% | ≥ 60% |
+| Funcții | 139 / 152 | 91,44% | Informativ |
+| Linii | 732 / 819 | 89,37% | Informativ |
 
-> *Notă:* Această analiză va fi actualizată onest pe baza ramurilor neacoperite raportate de `@vitest/coverage-v8` în Pasul 8 și după rularea E2E în Pasul 11.
+Configurația include `src/**/*.js` din backend, inclusiv fișierele neimportate de teste. Raportul conține 41 dintre cele 43 de fișiere sursă. Doar serverul de pornire și scriptul de seed sunt excluse din acest director. Simulatorul participă la testele EXT, iar codul său se află în afara domeniului măsurat.
 
-Zone de risc identificate anticipat încă din M1:
-1. **Concurență ridicată pe SQLite la checkout simultan pe același produs:** Deși update-ul condiționat `WHERE stock >= qty` previne stocul negativ, SQLite poate arunca erori temporare `SQLITE_BUSY` sub scrieri concurente masive; comportamentul de degradare sub concurență va fi observat suplimentar în testele de încărcare (`docs/capacity.md`).
-2. **Acoperirea componentelor UI React:** Pragurile automate de coverage se aplică backend-ului; interfața React este verificată prin fluxul E2E principal (Playwright), dar stări vizuale rare (ex. erori de rețea intermediare pe toate formularele) pot rămâne parțial neacoperite de teste automate.
-3. **Securitate avansată (XSS / CSRF / scanare automată):** Pachetul `SEC` (OWASP ZAP) nu face parte din cele două pachete alocate Temei 6; verificarea securității de bază se realizează prin teste automate negative (auth, RBAC, IDOR, validare) și revizie manuală de cod.
+Vitest aplică pragurile pe totalul backend-ului și returnează un cod de eroare dacă oricare prag este ratat. Pentru detalii, deschide local `backend/coverage/index.html`. Totalurile și rezultatele pe fișier sunt disponibile în `backend/coverage/coverage-summary.json`. Git ignoră aceste rapoarte regenerabile.
+
+## 5. Funcționalități insuficient testate și riscuri asociate
+
+137 de ramuri au rămas neexecutate. Tabelul indică exemple din raport și limite ale mediului de test.
+
+| Zonă | Lacună observată | Risc și verificare recomandată |
+| --- | --- | --- |
+| Coș și detaliu produs | Testele nu execută `fetchCart` din `cartController.js` și `getProduct` din `productController.js`. | O schimbare a formatului JSON poate afecta interfața. Verifică prin HTTP coșul gol și populat, un produs activ și un ID inexistent. |
+| Erori de persistență | `errorHandler.js` are 44,82% acoperire pe ramuri. Lipsesc cazurile Sequelize de unicitate, validare și cheie externă. | O încălcare a unei constrângeri poate ajunge la client cu un cod HTTP greșit. Verifică răspunsurile 409 și 400 și câmpurile expuse. |
+| Curier | `deliveryClient.js` are 84,48% pe ramuri. Lipsesc răspunsurile de succes cu date incomplete și unele erori de transport. | Testează un răspuns 201 fără identificator și o conexiune întreruptă. Verifică jurnalul și menținerea comenzii în PACKED. |
+| Scrieri simultane | SQLite în memorie și callback-urile concurente din EXT nu reproduc competiția între procese pe un fișier SQLite. | Două checkout-uri pentru ultima unitate pot provoca blocări temporare. Verifică stocul, numărul comenzilor și răspunsurile la SQLITE_BUSY pe o bază de test pe disc. |
+
+Fluxul React prin browser și comportamentul sub sarcină rămân de verificat în pasul 11. Rezultatele M2 descriu exclusiv backend-ul.

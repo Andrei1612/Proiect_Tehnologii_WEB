@@ -83,6 +83,9 @@ Proiect pentru disciplina **Tehnologii Web** (CSIE, ASE București, 2026–2027)
 - [x] **Pasul 5:** API Core Marketplace (Categorii, Produse cu filtrare/ordonare/paginare și soft-delete, Coș, Checkout atomic multi-seller + `Idempotency-Key`, listare/detalii comenzi cu protecție IDOR)
 - [x] **Pasul 6:** Pachetul `STA` — Mașina de stări explicită (`orderStateMachine.js`, 6 stări + gardieni), `POST /api/orders/:id/transition` cu restaurare atomică a stocului și idempotență, 66 teste `STA`, ADR 001 și `docs/packages/sta-verification.md`
 - [x] **Pasul 7:** Pachetul `EXT` — simulator de livrare, dispatch cu timeout și retry, webhook HMAC idempotent, [ADR 002](./docs/adr/002-ext-resilient-integration.md) și [verificări EXT](./docs/packages/ext-verification.md).
-- [ ] **Pașii 8–12:** Conform [SPEC.md](./SPEC.md)
+- [x] **Pasul 8:** Raport M2 cu Vitest V8. Toate cele 122 de teste au trecut, cu 88,74% acoperire pentru instrucțiuni și 77,75% pentru ramuri. Vezi [raportul și analiza lacunelor](./docs/testing.md).
+- [ ] **Pașii 9–12:** Conform [SPEC.md](./SPEC.md)
 
 Pentru livrări locale, setează o valoare aleatorie pentru `WEBHOOK_SECRET` în fișierul `.env` din rădăcină înainte de `npm run dev`. Backend-ul și simulatorul folosesc același fișier. Rulează testele EXT din rădăcină cu `npm exec --workspace marketplace-backend -- vitest run delivery`.
+
+Din rădăcina proiectului, rulează `npm test` pentru suita backend și `npm run coverage` pentru raportul local `backend/coverage/index.html`. Pragurile obligatorii sunt 70% pentru instrucțiuni și 60% pentru ramuri.
