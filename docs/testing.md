@@ -86,4 +86,10 @@ Vitest aplică pragurile pe totalul backend-ului și returnează un cod de eroar
 | Curier | `deliveryClient.js` are 84,48% pe ramuri. Lipsesc răspunsurile de succes cu date incomplete și unele erori de transport. | Testează un răspuns 201 fără identificator și o conexiune întreruptă. Verifică jurnalul și menținerea comenzii în PACKED. |
 | Scrieri simultane | SQLite în memorie și callback-urile concurente din EXT nu reproduc competiția între procese pe un fișier SQLite. | Două checkout-uri pentru ultima unitate pot provoca blocări temporare. Verifică stocul, numărul comenzilor și răspunsurile la SQLITE_BUSY pe o bază de test pe disc. |
 
-Fluxul React prin browser și comportamentul sub sarcină rămân de verificat în pasul 11. Rezultatele M2 descriu exclusiv backend-ul.
+Testul E2E automatizat în browser și comportamentul sub sarcină rămân de verificat în pasul 11. Rezultatele M2 descriu exclusiv backend-ul.
+
+## 6. Verificări frontend — pasul 9
+
+`npm run test:frontend` rulează 17 teste în 2 fișiere cu Vitest + Testing Library + jsdom. Verifică sesiunea, permisiunile în UI, filtrele, coșul, erorile și reîncercarea idempotentă a checkout-ului după pierderea răspunsului și remontarea paginii. Răspunsurile HTTP sunt simulate în aceste teste. `npm run build:frontend` verifică build-ul SPA.
+
+Fluxul clientului a fost verificat și manual în Chrome împotriva API-ului real, pe o bază temporară cu seed. Detalii și limite: [frontend.md](./frontend.md). Testul E2E automatizat Playwright și măsurătorile sub sarcină rămân în pasul 11. Suita backend rămâne la 122 de teste, cu 88,74% statements și 77,75% branches la reverificarea din pasul 9.

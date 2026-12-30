@@ -35,7 +35,7 @@ Proiect pentru disciplina **Tehnologii Web** (CSIE, ASE București, 2026–2027)
 
 ---
 
-## Instalare și pornire (Schelet M1 — Pasul 1)
+## Instalare și pornire
 
 1. **Copiază fișierul de variabile de mediu:**
    ```bash
@@ -43,12 +43,20 @@ Proiect pentru disciplina **Tehnologii Web** (CSIE, ASE București, 2026–2027)
    ```
    *(Pe Windows PowerShell: `Copy-Item .env.example .env`)*
 
+   În `.env`, înlocuiește valorile placeholder pentru `JWT_SECRET` și `WEBHOOK_SECRET` cu valori aleatorii. Backend-ul și simulatorul citesc același fișier. Nu include `.env` în commit.
+
 2. **Instalează dependențele (toate workspace-urile):**
    ```bash
-   npm install
+   npm ci
    ```
 
-3. **Pornește toate serviciile simultan în mod dezvoltare:**
+3. **Populează baza locală cu date demo, la prima instalare:**
+   ```bash
+   npm run seed
+   ```
+   Atenție: seed-ul recreează baza configurată și înlocuiește datele existente. Include 520 produse, 120 comenzi și conturile demo de mai jos.
+
+4. **Pornește toate serviciile simultan în mod dezvoltare:**
    ```bash
    npm run dev
    ```
@@ -62,11 +70,11 @@ Proiect pentru disciplina **Tehnologii Web** (CSIE, ASE București, 2026–2027)
 
 ---
 
-## Verificare rapidă a scheletului
+## Verificare rapidă
 
 - **Backend health:** `GET http://localhost:4000/health` și `GET http://localhost:4000/api/health` -> `200 OK`
 - **Simulator health:** `GET http://localhost:4001/health` -> `200 OK`
-- **Frontend SPA:** `http://localhost:5173` — afișează starea live a ambelor servicii (folosind proxy-ul Vite `/api` -> `http://localhost:4000`).
+- **Frontend SPA:** `http://localhost:5173` — catalog, login/înregistrare, detalii produs, coș/checkout și comenzile clientului (proxy Vite `/api` -> `http://localhost:4000`). Variabilele `VITE_*` se citesc din `.env` din rădăcină; repornește Vite după schimbarea lor.
 - **Build frontend (verificare producție):**
   ```bash
   npm run build:frontend
@@ -84,8 +92,32 @@ Proiect pentru disciplina **Tehnologii Web** (CSIE, ASE București, 2026–2027)
 - [x] **Pasul 6:** Pachetul `STA` — Mașina de stări explicită (`orderStateMachine.js`, 6 stări + gardieni), `POST /api/orders/:id/transition` cu restaurare atomică a stocului și idempotență, 66 teste `STA`, ADR 001 și `docs/packages/sta-verification.md`
 - [x] **Pasul 7:** Pachetul `EXT` — simulator de livrare, dispatch cu timeout și retry, webhook HMAC idempotent, [ADR 002](./docs/adr/002-ext-resilient-integration.md) și [verificări EXT](./docs/packages/ext-verification.md).
 - [x] **Pasul 8:** Raport M2 cu Vitest V8. Toate cele 122 de teste au trecut, cu 88,74% acoperire pentru instrucțiuni și 77,75% pentru ramuri. Vezi [raportul și analiza lacunelor](./docs/testing.md).
-- [ ] **Pașii 9–12:** Conform [SPEC.md](./SPEC.md)
+- [x] **Pasul 9:** SPA client: autentificare și sesiune, catalog cu filtre/ordonare/paginare, detalii produs, coș, checkout idempotent, comenzi cu istoric și anulare. Verificări: [docs/frontend.md](./docs/frontend.md).
+- [ ] **Pașii 10–12:** Dashboard vânzător, panou simulator, E2E/încărcare și livrare de producție, conform [SPEC.md](./SPEC.md).
 
 Pentru livrări locale, setează o valoare aleatorie pentru `WEBHOOK_SECRET` în fișierul `.env` din rădăcină înainte de `npm run dev`. Backend-ul și simulatorul folosesc același fișier. Rulează testele EXT din rădăcină cu `npm exec --workspace marketplace-backend -- vitest run delivery`.
 
 Din rădăcina proiectului, rulează `npm test` pentru suita backend și `npm run coverage` pentru raportul local `backend/coverage/index.html`. Pragurile obligatorii sunt 70% pentru instrucțiuni și 60% pentru ramuri.
+
+## Fluxul clientului (pasul 9)
+
+Cont demo client: `customer1@marketplace.local` / `Customer123!`. Sunt disponibile `customer1`–`customer20`. Conturile `seller1@marketplace.local` / `Seller123!` și `admin@marketplace.local` / `Admin123!` pot explora catalogul; interfața lor de gestiune se implementează în pasul 10.
+
+1. Intră în cont, caută un produs și aplică filtrele. Prețurile din interfață se introduc în lei; API-ul primește bani întregi.
+2. Deschide produsul și adaugă cantitatea dorită în coș. În coș, salvează orice schimbare de cantitate cu „Actualizează”.
+3. Completează adresa de livrare și plasează comanda. Coșul cu mai mulți vânzători produce comenzi separate.
+4. Deschide „Comenzile mele” pentru detalii și istoric. Anularea cere confirmare și este disponibilă doar pentru comenzile plasate sau confirmate.
+5. Dacă răspunsul checkout-ului se pierde, folosește „Verifică și reîncearcă”. Aceeași cerere se păstrează în tab, inclusiv după refresh, pentru a evita dublarea comenzilor.
+
+`npm run test:frontend` rulează testele React în jsdom. `npm run build:frontend` verifică build-ul Vite. Servirea SPA din Express în producție și testul Playwright complet sunt rezervate pașilor 11–12.
+
+## Verificări pentru pasul 9
+
+| Comandă | Rezultat verificat |
+| --- | --- |
+| `npm test` | 122 teste backend trecute |
+| `npm run coverage` | 88,74% statements și 77,75% branches; praguri respectate |
+| `npm run test:frontend` | 17 teste frontend trecute |
+| `npm run build:frontend` | Build Vite reușit |
+
+Fluxul clientului a fost verificat manual în Chrome cu API real și date demo temporare, inclusiv la 400 × 844 px: înregistrare, catalog, coș, checkout cu doi vânzători, comenzi, anulare, logout și restricții de acces. Vezi [scenariile și limitele verificărilor](./docs/frontend.md). Datele de test și fișierele generate nu fac parte din livrare.

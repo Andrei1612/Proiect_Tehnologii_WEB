@@ -20,7 +20,8 @@
     "build:frontend": "npm --workspace=frontend run build",
     "seed": "npm --workspace=backend run seed",
     "test": "npm --workspace=backend run test",
-    "coverage": "npm --workspace=backend run coverage"
+    "coverage": "npm --workspace=backend run coverage",
+    "test:frontend": "npm --workspace=frontend run test"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"
